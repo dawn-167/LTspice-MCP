@@ -1,5 +1,7 @@
 # LTspice-MCP
 
+[![viewer-regression](https://github.com/dawn-167/LTspice-MCP/actions/workflows/viewer-regression.yml/badge.svg)](https://github.com/dawn-167/LTspice-MCP/actions/workflows/viewer-regression.yml)
+
 A local, dependency-light MCP server for inspecting, editing, simulating and
 visualising LTspice projects through AI clients.
 
