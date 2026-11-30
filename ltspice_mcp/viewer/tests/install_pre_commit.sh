@@ -4,18 +4,24 @@
 set -e
 
 repo=$(git rev-parse --show-toplevel)
-hook="$repo/.git/hooks/pre-commit"
-source="$repo/ltspice_mcp/viewer/tests/pre_commit"
+hooks="$repo/.git/hooks"
+source="$repo/ltspice_mcp/viewer/tests"
 
-if [ -e "$hook" ] && ! grep -q "SpiceView viewer regression pre-commit hook" "$hook"; then
-  echo "A different pre-commit hook already exists at:"
-  echo "  $hook"
-  echo "Not overwriting it. Review and merge this hook manually:"
-  echo "  $source"
-  exit 1
-fi
+for name in pre-commit pre-push; do
+  hook="$hooks/$name"
+  src="$source/$name"
+  marker="SpiceView viewer regression $name hook"
 
-mkdir -p "$(dirname "$hook")"
-cp "$source" "$hook"
-chmod +x "$hook"
-echo "Installed: $hook"
+  if [ -e "$hook" ] && ! grep -q "$marker" "$hook"; then
+    echo "A different $name hook already exists at:"
+    echo "  $hook"
+    echo "Not overwriting it. Review and merge this hook manually:"
+    echo "  $src"
+    exit 1
+  fi
+
+  mkdir -p "$hooks"
+  cp "$src" "$hook"
+  chmod +x "$hook"
+  echo "Installed: $hook"
+done

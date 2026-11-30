@@ -1,0 +1,28 @@
+#!/bin/sh
+# SpiceView viewer regression pre-push hook.
+# Runs only when the commits being pushed touch the viewer implementation.
+set -e
+
+repo=$(git rev-parse --show-toplevel)
+changed=""
+
+upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
+if [ -n "$upstream" ]; then
+  changed=$(git diff --name-only "$upstream"..HEAD -- \
+    ltspice_mcp/viewer/web/app.js \
+    ltspice_mcp/viewer/web/index.html \
+    ltspice_mcp/viewer/web/style.css \
+    ltspice_mcp/viewer/build.py \
+    ltspice_mcp/viewer/schema.py)
+else
+  # No upstream configured: run the guard rather than guessing which commits
+  # will become the first push.
+  changed="viewer-files-may-have-changed"
+fi
+
+if [ -z "$changed" ]; then
+  exit 0
+fi
+
+echo "SpiceView viewer files changed; running waveform regression before push..."
+python3 "$repo/ltspice_mcp/viewer/tests/run_wave_regression.py"

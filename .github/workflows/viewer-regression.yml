@@ -1,0 +1,28 @@
+name: viewer-regression
+
+on:
+  push:
+    paths:
+      - "ltspice_mcp/viewer/**"
+      - ".github/workflows/viewer-regression.yml"
+  pull_request:
+    paths:
+      - "ltspice_mcp/viewer/**"
+      - ".github/workflows/viewer-regression.yml"
+
+jobs:
+  wave-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r ltspice_mcp/viewer/tests/requirements.txt
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run waveform regression
+        run: python ltspice_mcp/viewer/tests/run_wave_regression_playwright.py

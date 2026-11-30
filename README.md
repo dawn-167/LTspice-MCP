@@ -40,8 +40,9 @@ python3 ltspice_mcp/viewer/tests/run_wave_regression.py
 ```
 
 It fails if a zoomed trace is no longer painted or if wheel drawing
-reallocates the canvas backing store every frame. See
-`ltspice_mcp/viewer/tests/README.md` for details.
+reallocates the canvas backing store every frame. Local `pre-commit` and
+`pre-push` hooks run it when viewer files change, and GitHub Actions runs it on
+every viewer push/PR. See `ltspice_mcp/viewer/tests/README.md` for details.
 
 ## Privacy boundary
 

@@ -62,13 +62,24 @@ Run this test after any change to:
 The test is intentionally browser-level: it checks the rendered canvas, not
 just helper functions, so layout and event-handler regressions are visible too.
 
-## Optional pre-commit guard
+## Local guards
 
-To make this automatic for local commits, install the hook:
+To make this automatic for local commits and pushes, install both hooks:
 
 ```bash
 sh ltspice_mcp/viewer/tests/install_pre_commit.sh
 ```
 
-It runs only when viewer web/builder files are staged. The installer refuses to
-overwrite an unrelated existing pre-commit hook.
+- `pre-commit` runs only when viewer web/builder files are staged.
+- `pre-push` runs when the commits being pushed changed those files.
+- The installer refuses to overwrite an unrelated existing hook.
+
+## CI guard
+
+`.github/workflows/viewer-regression.yml` runs the same fixture in headless
+Chromium on every push and pull request that touches `ltspice_mcp/viewer/**`.
+
+For a hard merge gate, protect `main` in GitHub and require the
+`viewer-regression / wave-regression` status check before merging. Without that
+branch rule, CI still detects a regression but cannot stop a direct push that
+already landed.
