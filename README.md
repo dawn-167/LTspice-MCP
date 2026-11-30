@@ -30,6 +30,19 @@ python3 server.py
 Register `server.py` as a stdio MCP server in your AI client, then call the
 tools listed in `ltspice_mcp/README.md`.
 
+## Viewer regression test
+
+The waveform zoom behavior is covered by a browser-level regression test using
+the real viewer files and a synthetic fixture:
+
+```bash
+python3 ltspice_mcp/viewer/tests/run_wave_regression.py
+```
+
+It fails if a zoomed trace is no longer painted or if wheel drawing
+reallocates the canvas backing store every frame. See
+`ltspice_mcp/viewer/tests/README.md` for details.
+
 ## Privacy boundary
 
 Keep private schematics, netlists, raw waveform files, PDFs, BOMs and exported

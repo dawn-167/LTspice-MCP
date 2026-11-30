@@ -1,0 +1,19 @@
+#!/bin/sh
+# SpiceView viewer regression pre-commit hook.
+# Runs only when files that can affect the viewer wave UI are staged.
+set -e
+
+repo=$(git rev-parse --show-toplevel)
+changed=$(git diff --cached --name-only --diff-filter=ACMR -- \
+  ltspice_mcp/viewer/web/app.js \
+  ltspice_mcp/viewer/web/index.html \
+  ltspice_mcp/viewer/web/style.css \
+  ltspice_mcp/viewer/build.py \
+  ltspice_mcp/viewer/schema.py)
+
+if [ -z "$changed" ]; then
+  exit 0
+fi
+
+echo "SpiceView viewer files staged; running waveform regression..."
+python3 "$repo/ltspice_mcp/viewer/tests/run_wave_regression.py"
