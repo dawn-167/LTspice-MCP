@@ -1510,9 +1510,16 @@
     const rect = waveStage.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const width = Math.round(rect.width * dpr);
+    const height = Math.round(rect.height * dpr);
+    // Assigning canvas.width/height reallocates the backing store even when the
+    // numbers are unchanged. drawWave runs on every wheel frame, so doing that
+    // unconditionally made continuous zoom stutter. Resize only when the CSS
+    // box or DPR really changed.
+    if (width === canvas.width && height === canvas.height && dpr === canvasDpr) return;
     canvasDpr = dpr;
-    canvas.width = Math.round(rect.width * dpr);
-    canvas.height = Math.round(rect.height * dpr);
+    canvas.width = width;
+    canvas.height = height;
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1540,9 +1547,16 @@
   // A trace is treated as digital only when almost every finite sample sits
   // on one of two rails. PWM/clock traces then get vertical transitions
   // instead of a diagonal stretched across one decimation interval.
-  function traceLevels(values) {
+  function traceLevels(values, i0 = 0, i1 = values.length - 1) {
+    // Score the *visible* slice, not the full record. A long record can hold
+    // a huge startup transient outside the current window; using that global
+    // min/max makes a later zoomed-in segment map outside the local y-axis and
+    // disappear. Levels must follow the same window as the axis range.
     let lo = Infinity, hi = -Infinity, n = 0;
-    for (const v of values) {
+    const start = Math.max(0, i0);
+    const end = Math.min(values.length - 1, i1);
+    for (let i = start; i <= end; i += 1) {
+      const v = values[i];
       if (!Number.isFinite(v)) continue;
       n += 1;
       if (v < lo) lo = v;
@@ -1551,7 +1565,8 @@
     if (n < 2 || !(hi - lo > 1e-9)) return { lo, hi, digital: false };
     const band = (hi - lo) * 0.02;
     let low = 0, high = 0, mid = 0;
-    for (const v of values) {
+    for (let i = start; i <= end; i += 1) {
+      const v = values[i];
       if (!Number.isFinite(v)) continue;
       if (v <= lo + band) low += 1;
       else if (v >= hi - band) high += 1;
@@ -1819,7 +1834,7 @@
       ctx.beginPath();
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 1.65;
-      const levels = traceLevels(s.values);
+      const levels = traceLevels(s.values, i0 - 1, i1 + 2);
       const yOf = yOfTrace(s);
       if (levels.digital) {
         drawDigitalTrace(ctx, s, times, i0, i1, xOf, yOf, levels);
