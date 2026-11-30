@@ -183,6 +183,39 @@ input::-webkit-search-cancel-button { display: none; }
 
 .top-search input::placeholder { color: #63707d; }
 
+/* Keep the field’s native search-cancel button out of the way; the viewer
+   supplies its own, always-visible clear control. */
+.top-search input::-webkit-search-cancel-button,
+.top-search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.search-clear:focus-visible {
+  outline: 1px solid rgba(103, 232, 249, 0.5);
+  outline-offset: 1px;
+  color: var(--cyan);
+}
+
 .icon-button,
 .mini-button {
   border: 1px solid var(--line-soft);
@@ -1121,10 +1154,10 @@ h2 {
 .probe-card.is-pwm .probe-signals,
 .probe-card.is-pwm .probe-pager { display: none; }
 
-.pwm-editor { margin-top: 6px; }
+.pwm-editor { margin-top: 4px; }
 .pwm-editor[hidden] { display: none; }
 .pwm-preview-wrap {
-  position: relative; height: 40px; border: 1px solid rgba(255,255,255,0.10);
+  position: relative; height: 30px; border: 1px solid rgba(255,255,255,0.10);
   border-radius: 7px; overflow: hidden;
   background:
     linear-gradient(rgba(103,232,249,0.06) 1px, transparent 1px) 0 0 / 100% 13px,
@@ -1137,7 +1170,7 @@ h2 {
   box-shadow: inset 0 0 20px rgba(0,0,0,0.32);
 }
 
-.pwm-field { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.pwm-field { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .pwm-field > span, .pwm-field-label > span {
   color: #8e9aa5; font-family: var(--mono); font-size: 8.5px; letter-spacing: .08em;
 }
@@ -1146,43 +1179,21 @@ h2 {
   color: #e7faff; font-family: var(--mono); font-size: 11px; font-weight: 600;
 }
 .pwm-duty-field input[type="range"] {
-  width: 100%; height: 12px; margin: 0; padding: 0; background: transparent;
+  width: 100%; height: 10px; margin: 0; padding: 0; background: transparent;
   accent-color: #67e8f9; cursor: pointer;
 }
-.pwm-volts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pwm-volts .pwm-field { margin-top: 5px; }
-.pwm-number {
-  display: flex; align-items: center; gap: 4px; border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 5px; background: rgba(255,255,255,0.045); padding: 3px 6px;
-}
-.pwm-number:focus-within {
-  border-color: rgba(103,232,249,0.62);
-  box-shadow: 0 0 0 1px rgba(103,232,249,0.10);
-}
-.pwm-number input {
-  width: 100%; min-width: 0; border: 0; outline: 0; background: transparent;
-  color: #edf8fb; font-family: var(--mono); font-size: 11px; padding: 0;
-  -moz-appearance: textfield;
-}
-.pwm-number input[readonly] { color: #a9bdc8; cursor: default; }
-.pwm-number:has(input[readonly]) { border-color: rgba(255,255,255,0.07); background: rgba(255,255,255,0.025); }
-.pwm-number input::-webkit-outer-spin-button,
-.pwm-number input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.pwm-number em {
-  color: #7f8e9c; font-family: var(--mono); font-size: 9px; font-style: normal;
-}
 .pwm-fixed-line {
-  display: flex; align-items: baseline; gap: 6px; margin-top: 5px;
+  display: flex; align-items: baseline; gap: 6px; margin-top: 3px;
   color: #7e8b96; font-family: var(--mono); font-size: 8px; letter-spacing: .04em;
 }
 .pwm-fixed-line code {
   color: #a8bac6; font-family: var(--mono); font-size: 8.5px;
 }
 .pwm-fixed-line span:nth-of-type(2) { margin-left: auto; }
-.pwm-actions { display: grid; grid-template-columns: 1fr 0.9fr; gap: 6px; margin-top: 6px; }
+.pwm-actions { display: grid; grid-template-columns: 1fr 0.9fr; gap: 6px; margin-top: 4px; }
 .pwm-actions button {
   border: 1px solid rgba(103,232,249,0.22); border-radius: 6px;
-  padding: 6px 8px; font-family: var(--mono); font-size: 9px; cursor: pointer;
+  padding: 4px 8px; font-family: var(--mono); font-size: 9px; cursor: pointer;
   transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 70ms ease;
 }
 .pwm-apply {
@@ -1205,14 +1216,15 @@ h2 {
 .pwm-reset:hover { background: rgba(255,255,255,0.09); }
 .pwm-reset:disabled { cursor: not-allowed; opacity: .5; }
 .pwm-measures {
-  margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(103,232,249,0.10);
-  overflow: hidden; color: #9fb4c0; font-family: var(--mono); font-size: 7.5px;
+  margin-top: 2px; padding-top: 3px; border-top: 1px solid rgba(103,232,249,0.10);
+  overflow: hidden; color: #9fb4c0; font-family: var(--mono); font-size: 7px;
   line-height: 1.25; white-space: nowrap; text-overflow: ellipsis;
 }
 .pwm-measures[hidden] { display: none; }
 .pwm-status {
-  min-height: 12px; margin-top: 4px; color: #7f8d98;
-  font-family: var(--mono); font-size: 8px; line-height: 1.35;
+  min-height: 10px; margin-top: 2px; color: #7f8d98;
+  font-family: var(--mono); font-size: 7.5px; line-height: 1.25;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 .pwm-status[data-kind="ok"] { color: #77e6c1; }
 .pwm-status[data-kind="error"] { color: #ff9a9a; }
@@ -1230,9 +1242,4 @@ h2 {
 @media (max-width: 900px) {
   .probe-card.is-pwm { width: min(360px, calc(100% - 28px)); }
   .sheet-pager { position: static; transform: none; margin-left: auto; }
-}
-
-/* A PWM source needs a little more vertical room for its live editor. */
-@media (min-width: 901px) {
-  .app.image-layout.has-pwm .workspace { grid-template-rows: minmax(0, 1fr) 330px; }
 }

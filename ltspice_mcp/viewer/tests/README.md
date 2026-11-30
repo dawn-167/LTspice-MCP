@@ -4,7 +4,23 @@ These tests exercise the **real** `web/index.html`, `web/app.js` and
 `web/style.css` with a synthetic waveform fixture. No private circuit data is
 used.
 
-## Run the waveform test
+## Run the browser regressions
+
+Viewer data unit regression:
+
+```bash
+python3 -m unittest ltspice_mcp.viewer.tests.test_device_voltage_sign -v
+```
+
+Headless Chromium (same entry point as CI):
+
+```bash
+python3 ltspice_mcp/viewer/tests/run_wave_regression_playwright.py
+python3 ltspice_mcp/viewer/tests/run_pwm_toggle_regression_playwright.py
+python3 ltspice_mcp/viewer/tests/run_trace_interpolation_regression_playwright.py
+```
+
+Safari (macOS local runner for the waveform test):
 
 ```bash
 python3 ltspice_mcp/viewer/tests/run_wave_regression.py
@@ -38,6 +54,33 @@ computed digital high/low levels from the entire record, so the zoomed trace
 was mapped outside the local y-axis and disappeared. `zoomed_trace_visible`
 catches that regression.
 
+## Voltage-source sign test
+
+`test_device_voltage_sign.py` covers the generated `V(REF)` differential:
+voltage sources are always `V(P) - V(N)`, never pin-array order. This catches
+the PWM source turning into `-3.3 V` when its symbol pins are ordered N/P.
+
+## PWM toggle test
+
+`run_pwm_toggle_regression_playwright.py` uses a synthetic schematic hotspot
+and waveform fixture. It checks that:
+
+- a sim-only PWM source still appears in the netlist, opens the PWM editor,
+  and highlights its schematic block;
+- a real pointer click opens the PWM card and adds `V(Vpwm)`;
+- a second click closes the card and removes the trace;
+- opening the card over an already-selected `V(Vpwm)` still removes that trace
+  when the card is closed;
+- double-click ends closed with no trace;
+- dragging a hotspot pans instead of selecting.
+
+## Trace interpolation test
+
+`run_trace_interpolation_regression_playwright.py` uses a two-level current with
+a deliberate slow ramp. It checks that an analog trace is painted through the
+intermediate samples instead of being snapped into a single vertical digital
+edge.
+
 ## Negative control
 
 Pass an alternate `app.js` to prove the test detects the old behavior:
@@ -55,7 +98,7 @@ canvas resize fails `canvas_not_reallocated` with 30 width assignments.
 
 Run this test after any change to:
 
-- `viewer/web/app.js` (wave drawing, zoom, sheet switching);
+- `viewer/web/app.js` (wave drawing, zoom, sheet switching, PWM selection);
 - `viewer/web/index.html` or `viewer/web/style.css` when layout changes;
 - `viewer/build.py` or `viewer/schema.py` when generated viewer data changes.
 

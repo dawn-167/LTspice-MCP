@@ -28,6 +28,9 @@
       <div class="top-search">
         <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         <input id="searchInput" type="search" placeholder="搜索器件 / 网络 / 信号" autocomplete="off" spellcheck="false">
+        <button class="search-clear" id="searchClear" type="button" aria-label="清除搜索" title="清除搜索" hidden>
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -106,16 +109,6 @@
             <div class="pwm-field pwm-duty-field">
               <div class="pwm-field-label"><span>DUTY</span><strong id="pwmDutyValue">50%</strong></div>
               <input id="pwmDuty" type="range" min="0" max="100" step="1" value="50" aria-label="PWM 占空比">
-            </div>
-            <div class="pwm-volts">
-              <label class="pwm-field">
-                <span>HIGH</span>
-                <span class="pwm-number"><input id="pwmHigh" type="number" step="0.01" readonly aria-readonly="true" aria-label="PWM 高电平（由原理图固定）"><em>V</em></span>
-              </label>
-              <label class="pwm-field">
-                <span>LOW</span>
-                <span class="pwm-number"><input id="pwmLow" type="number" step="0.01" readonly aria-readonly="true" aria-label="PWM 低电平（由原理图固定）"><em>V</em></span>
-              </label>
             </div>
             <div class="pwm-fixed-line"><span>PERIOD</span><code id="pwmPeriod">1 ms</code><span>EDGE</span><code id="pwmEdge">1 µs</code></div>
             <div class="pwm-actions">

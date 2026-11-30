@@ -539,6 +539,13 @@ def _add_device_voltages(signals, waves, symbols):
         nets = [p.get("net") for p in pins]
         if not all(nets) or nets[0] == nets[1]:
             continue
+        if str(sym.get("symbol", "")).lower() == "voltage":
+            # The source's symbol pins are ordered N then P in some schematic
+            # orientations. Voltage is defined P-N, not pin-array order.
+            positive = next((p for p in pins if str(p.get("name", "")).upper() in ("P", "+", "POS")), None)
+            negative = next((p for p in pins if str(p.get("name", "")).upper() in ("N", "-", "NEG")), None)
+            if positive and negative and positive.get("net") and negative.get("net"):
+                nets = [positive.get("net"), negative.get("net")]
         va, vb = values(nets[0]), values(nets[1])
         if va is None or vb is None or len(va) != len(vb):
             continue
