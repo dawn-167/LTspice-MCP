@@ -493,7 +493,14 @@ h2 {
 
 .panel-title h2 { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.view-controls { display: flex; align-items: center; gap: 5px; padding-top: 3px; }
+.view-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 3px;
+  user-select: none;
+  -webkit-user-select: none;
+}
 
 .zoom-label {
   min-width: 44px;
@@ -501,6 +508,10 @@ h2 {
   color: var(--muted);
   font-family: var(--mono);
   font-size: 9px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
 }
 
 /* ---------------------------------------------------------------- schematic */
