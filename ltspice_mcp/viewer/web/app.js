@@ -1903,24 +1903,45 @@
     tip.style.top = `${top}px`;
   }
 
-  let waveWheelLock = 0;
+  let waveWheelAt = 0;
+  let waveWheelDir = 0;
+  let waveWheelCum = 1;
+  let waveWheelRaf = 0;
   function waveWheel(e) {
     e.preventDefault();
     e.stopPropagation();
-    // A trackpad flick emits dozens of wheel events; applying 0.84x to every
-    // one of them collapsed a 1 s view to a few milliseconds (and then only
-    // one sample was left, so the trace looked empty). One gesture = one step.
-    const now = performance.now();
-    if (now < waveWheelLock) return;
-    waveWheelLock = now + 360;
     if (!state.waveView || !state.waveGeom) return;
+    // Normalise line/page wheels, but keep trackpad deltas continuous.  A
+    // single fixed step per event made a mouse wheel feel laggy; applying the
+    // old 0.84x to every trackpad inertia event collapsed the view.  Scale by
+    // the actual delta and cap a single gesture at 4x in each direction.
+    const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? canvas.clientHeight : 1);
+    const delta = e.deltaY * unit;
+    if (Math.abs(delta) < 0.5) return;
+    const now = performance.now();
+    const dir = Math.sign(delta);
+    if (now - waveWheelAt > 140 || dir !== waveWheelDir) {
+      waveWheelCum = 1;
+      waveWheelDir = dir;
+    }
+    waveWheelAt = now;
+    let factor = Math.exp(delta * 0.0016);
+    factor = clamp(factor, 0.86, 1.16);
+    let nextCum = waveWheelCum * factor;
+    if (nextCum > 4) {
+      factor = 4 / waveWheelCum;
+      nextCum = 4;
+    } else if (nextCum < 0.25) {
+      factor = 0.25 / waveWheelCum;
+      nextCum = 0.25;
+    }
+    waveWheelCum = nextCum;
     const rect = canvas.getBoundingClientRect();
     const g = state.waveGeom;
     const px = clamp((e.clientX - rect.left - g.plot.left) / g.pW, 0, 1);
     const span = state.waveView.t1 - state.waveView.t0;
     const b = waveBounds();
     const full = Math.max(1e-12, b.t1 - b.t0);
-    const factor = e.deltaY > 0 ? 1.18 : 0.84;
     // Never zoom tighter than a handful of stored samples. Otherwise the
     // window can contain a single point and canvas draws nothing at all.
     const times = state.waves && state.waves.t;
@@ -1932,7 +1953,13 @@
     setWaveView(tAt - px * next, tAt + (1 - px) * next);
     state.cursor = null;
     $("#cursorTip").hidden = true;
-    drawWave();
+    // Coalesce high-frequency wheel events into one canvas draw per frame.
+    if (!waveWheelRaf) {
+      waveWheelRaf = requestAnimationFrame(() => {
+        waveWheelRaf = 0;
+        drawWave();
+      });
+    }
   }
 
   function wavePointerDown(e) {
