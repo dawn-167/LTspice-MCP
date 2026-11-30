@@ -1183,12 +1183,23 @@ h2 {
 .pwm-actions button {
   border: 1px solid rgba(103,232,249,0.22); border-radius: 6px;
   padding: 6px 8px; font-family: var(--mono); font-size: 9px; cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 70ms ease;
 }
 .pwm-apply {
-  background: rgba(103,232,249,0.16); color: #eaffff;
+  background: rgba(255,255,255,0.03); color: #e7fbff;
+  border-color: rgba(103,232,249,0.34);
 }
-.pwm-apply:hover { background: rgba(103,232,249,0.26); border-color: rgba(103,232,249,0.6); }
+.pwm-apply:hover {
+  background: rgba(255,255,255,0.055); border-color: rgba(103,232,249,0.62);
+  color: #ffffff;
+}
+.pwm-apply:active {
+  background: rgba(103,232,249,0.14); border-color: rgba(103,232,249,0.72);
+  transform: translateY(1px);
+}
+.pwm-apply:focus-visible {
+  outline: 1px solid rgba(103,232,249,0.62); outline-offset: 1px;
+}
 .pwm-apply:disabled { cursor: wait; opacity: .58; }
 .pwm-reset { background: rgba(255,255,255,0.045); color: #b8c4cc; }
 .pwm-reset:hover { background: rgba(255,255,255,0.09); }
