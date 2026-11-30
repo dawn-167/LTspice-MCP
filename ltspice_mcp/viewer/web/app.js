@@ -1903,9 +1903,6 @@
     tip.style.top = `${top}px`;
   }
 
-  let waveWheelAt = 0;
-  let waveWheelDir = 0;
-  let waveWheelCum = 1;
   let waveWheelRaf = 0;
   function waveWheel(e) {
     e.preventDefault();
@@ -1914,28 +1911,12 @@
     // Normalise line/page wheels, but keep trackpad deltas continuous.  A
     // single fixed step per event made a mouse wheel feel laggy; applying the
     // old 0.84x to every trackpad inertia event collapsed the view.  Scale by
-    // the actual delta and cap a single gesture at 4x in each direction.
+    // the actual delta, with no gesture-wide cap: the wheel must keep zooming
+    // for as long as the user scrolls.  minSpan below is the only hard stop.
     const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? canvas.clientHeight : 1);
     const delta = e.deltaY * unit;
     if (Math.abs(delta) < 0.5) return;
-    const now = performance.now();
-    const dir = Math.sign(delta);
-    if (now - waveWheelAt > 140 || dir !== waveWheelDir) {
-      waveWheelCum = 1;
-      waveWheelDir = dir;
-    }
-    waveWheelAt = now;
-    let factor = Math.exp(delta * 0.0016);
-    factor = clamp(factor, 0.86, 1.16);
-    let nextCum = waveWheelCum * factor;
-    if (nextCum > 4) {
-      factor = 4 / waveWheelCum;
-      nextCum = 4;
-    } else if (nextCum < 0.25) {
-      factor = 0.25 / waveWheelCum;
-      nextCum = 0.25;
-    }
-    waveWheelCum = nextCum;
+    const factor = clamp(Math.exp(delta * 0.0016), 0.86, 1.16);
     const rect = canvas.getBoundingClientRect();
     const g = state.waveGeom;
     const px = clamp((e.clientX - rect.left - g.plot.left) / g.pW, 0, 1);
