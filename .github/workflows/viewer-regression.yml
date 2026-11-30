@@ -2,13 +2,8 @@ name: viewer-regression
 
 on:
   push:
-    paths:
-      - "ltspice_mcp/viewer/**"
-      - ".github/workflows/viewer-regression.yml"
   pull_request:
-    paths:
-      - "ltspice_mcp/viewer/**"
-      - ".github/workflows/viewer-regression.yml"
+  workflow_dispatch:
 
 jobs:
   wave-regression:
