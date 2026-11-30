@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SpiceView · LTspice Viewer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="app" data-pane="schematic">
+
+  <header class="topbar glass">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 15h4l2-6 3 10 2-4h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-name">SpiceView</span>
+      <span class="brand-sub">LTspice viewer</span>
+    </div>
+
+    <nav class="pane-tabs" aria-label="视图切换">
+      <button class="tab is-active" data-pane="schematic" type="button">原理图</button>
+      <button class="tab" data-pane="wave" type="button">波形</button>
+      <button class="tab" data-pane="devices" type="button">清单</button>
+    </nav>
+
+    <div class="top-actions">
+      <div class="top-search">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索器件 / 网络 / 信号" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+
+    <aside class="panel sidebar glass" id="sidebar">
+      <div class="side-head">
+        <div>
+          <span class="eyebrow">NETLIST</span>
+          <h2>电路清单</h2>
+        </div>
+        <span id="deviceCount" class="count-pill">0</span>
+      </div>
+
+      <nav class="side-tabs" aria-label="清单类型">
+        <button class="side-tab is-active" data-side="devices" type="button">器件</button>
+        <button class="side-tab" data-side="signals" type="button">信号</button>
+      </nav>
+
+      <div class="side-body" id="devicePanel">
+        <div class="list" id="deviceList" role="list"></div>
+        <p class="side-empty" id="deviceEmpty" hidden>没有匹配的器件</p>
+      </div>
+
+      <div class="side-body" id="signalPanel" hidden>
+        <div class="list signal-list" id="signalList" role="list"></div>
+        <p class="side-empty" id="signalEmpty" hidden>没有匹配的信号</p>
+      </div>
+
+      <div class="side-footer">
+        <span class="dot-live"></span>
+        <span id="sideSource">schematic-only</span>
+        <span id="sideMeta">0 devices</span>
+      </div>
+    </aside>
+
+    <section class="panel schematic-pane glass" id="schematicPane">
+      <div class="panel-bar">
+        <div class="panel-title">
+          <span class="eyebrow">SCHEMATIC</span>
+          <h2 id="schematicTitle">Untitled circuit</h2>
+        </div>
+        <div class="view-controls">
+          <button class="mini-button" id="zoomOut" type="button" title="缩小" aria-label="缩小">−</button>
+          <span id="zoomLabel" class="zoom-label">100%</span>
+          <button class="mini-button" id="zoomIn" type="button" title="放大" aria-label="放大">+</button>
+          <button class="mini-button mini-text" id="fitInside" type="button" title="适应窗口，重置缩放和平移">适应</button>
+          <button class="mini-button mini-text" id="expandSchematic" type="button" title="全屏查看原理图" aria-pressed="false" hidden>全屏</button>
+        </div>
+      </div>
+
+      <div class="stage" id="schematicStage">
+        <svg id="schematicSvg" role="img" aria-label="LTspice schematic"></svg>
+        <div class="stage-empty" id="stageEmpty" hidden>
+          <strong>没有原理图数据</strong>
+          <span>请检查 .asc 文件是否存在。</span>
+        </div>
+        <div class="probe-card glass" id="probeCard" hidden>
+          <div class="probe-head">
+            <div class="probe-head-main">
+              <span class="eyebrow">INSPECT</span>
+              <div class="probe-title-row">
+                <strong id="probeRef">—</strong>
+                <span class="probe-meta" id="probeMeta"></span>
+              </div>
+            </div>
+          </div>
+          <div class="probe-pins" id="probePins"></div>
+          <div class="probe-signals" id="probeSignals"></div>
+          <div class="probe-pager" id="probePager" role="tablist" aria-label="切换检查器件" hidden></div>
+        </div>
+        <div class="toast" id="toast" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel wave-pane glass" id="wavePane">
+      <div class="wave-tools">
+        <div class="legend" id="legend"></div>
+        <button class="mini-button" id="waveReset" type="button" title="复位波形视图" aria-label="复位波形视图">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+      <div hidden>
+        <span id="wavePoints">0 pts</span>
+        <span id="waveWindow">—</span>
+        <span id="waveRange">—</span>
+      </div>
+
+      <div class="wave-stage" id="waveStage">
+        <canvas id="waveCanvas"></canvas>
+        <div class="cursor-tip" id="cursorTip" hidden></div>
+      </div>
+    </section>
+
+    <aside class="panel probe-rail glass" id="probeRail">
+      <div class="probe-rail-head">
+        <span class="eyebrow">INSPECT</span>
+      </div>
+      <div class="probe-slot" id="probeSlot"></div>
+    </aside>
+
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusSource">schematic-only</span>
+    <span id="statusCounts">0 devices · 0 nets · 0 signals</span>
+    <span class="status-right">SpiceView 1.0 · viewer-v2</span>
+  </footer>
+
+  <div class="loading" id="loading">
+    <div class="loading-card glass">
+      <span class="loading-spinner"></span>
+      <strong>正在打开电路</strong>
+      <span>载入原理图与波形数据…</span>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

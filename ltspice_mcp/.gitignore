@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.raw
+*.op.raw
+*.log
+*.bak
+*.bak_*
+_auto_test/
+.venv/

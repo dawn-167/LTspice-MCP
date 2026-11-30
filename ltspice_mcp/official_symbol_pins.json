@@ -1,0 +1,905 @@
+{
+ "source": "LTspice 26.1.1 official SCHEMATIC-REFERENCE.md",
+ "symbols": {
+  "res": {
+   "prefix": "R",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 16,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "res2": {
+   "prefix": "R",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "ind": {
+   "prefix": "L",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 16,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "ind2": {
+   "prefix": "L",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 16,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "cap": {
+   "prefix": "C",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "polcap": {
+   "prefix": "C",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "voltage": {
+   "prefix": "V",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "current": {
+   "prefix": "I",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "diode": {
+   "prefix": "D",
+   "pins": {
+    "+": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "schottky": {
+   "prefix": "D",
+   "pins": {
+    "+": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "zener": {
+   "prefix": "D",
+   "pins": {
+    "+": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "LED": {
+   "prefix": "D",
+   "pins": {
+    "+": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "npn": {
+   "prefix": "QN",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "npn2": {
+   "prefix": "QN",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "npn3": {
+   "prefix": "QN",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "npn4": {
+   "prefix": "QN",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    },
+    "S": {
+     "x": 64,
+     "y": 48,
+     "spice_order": 4
+    }
+   }
+  },
+  "pnp": {
+   "prefix": "QP",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "pnp2": {
+   "prefix": "QP",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "pnp4": {
+   "prefix": "QP",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    },
+    "S": {
+     "x": 64,
+     "y": 48,
+     "spice_order": 4
+    }
+   }
+  },
+  "lpnp": {
+   "prefix": "QP",
+   "pins": {
+    "C": {
+     "x": 64,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 48,
+     "spice_order": 2
+    },
+    "E": {
+     "x": 64,
+     "y": 96,
+     "spice_order": 3
+    },
+    "S": {
+     "x": 64,
+     "y": 48,
+     "spice_order": 4
+    }
+   }
+  },
+  "nmos": {
+   "prefix": "MN",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "pmos": {
+   "prefix": "MP",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "nmos4": {
+   "prefix": "MN",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    },
+    "B": {
+     "x": 48,
+     "y": 48,
+     "spice_order": 4
+    }
+   }
+  },
+  "pmos4": {
+   "prefix": "MP",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    },
+    "B": {
+     "x": 48,
+     "y": 48,
+     "spice_order": 4
+    }
+   }
+  },
+  "njf": {
+   "prefix": "JN",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 64,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "pjf": {
+   "prefix": "JP",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 64,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "mesfet": {
+   "prefix": "Z",
+   "pins": {
+    "D": {
+     "x": 48,
+     "y": 0,
+     "spice_order": 1
+    },
+    "G": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    },
+    "S": {
+     "x": 48,
+     "y": 96,
+     "spice_order": 3
+    }
+   }
+  },
+  "sw": {
+   "prefix": "S",
+   "pins": {
+    "A": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    },
+    "NC+": {
+     "x": -48,
+     "y": 80,
+     "spice_order": 3
+    },
+    "NC-": {
+     "x": -48,
+     "y": 32,
+     "spice_order": 4
+    }
+   }
+  },
+  "csw": {
+   "prefix": "W",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "e": {
+   "prefix": "E",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    },
+    "P": {
+     "x": -48,
+     "y": 32,
+     "spice_order": 3
+    },
+    "N": {
+     "x": -48,
+     "y": 80,
+     "spice_order": 4
+    }
+   }
+  },
+  "e2": {
+   "prefix": "E",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    },
+    "P": {
+     "x": -48,
+     "y": 80,
+     "spice_order": 3
+    },
+    "N": {
+     "x": -48,
+     "y": 32,
+     "spice_order": 4
+    }
+   }
+  },
+  "f": {
+   "prefix": "F",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "g": {
+   "prefix": "G",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 2
+    },
+    "NC+": {
+     "x": -48,
+     "y": 32,
+     "spice_order": 3
+    },
+    "NC-": {
+     "x": -48,
+     "y": 80,
+     "spice_order": 4
+    }
+   }
+  },
+  "g2": {
+   "prefix": "G",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 2
+    },
+    "NC+": {
+     "x": -48,
+     "y": 80,
+     "spice_order": 3
+    },
+    "NC-": {
+     "x": -48,
+     "y": 32,
+     "spice_order": 4
+    }
+   }
+  },
+  "h": {
+   "prefix": "H",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "bv": {
+   "prefix": "B",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 16,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 96,
+     "spice_order": 2
+    }
+   }
+  },
+  "bi": {
+   "prefix": "B",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "bi2": {
+   "prefix": "B",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 2
+    }
+   }
+  },
+  "tline": {
+   "prefix": "T",
+   "pins": {
+    "I1": {
+     "x": -48,
+     "y": -16,
+     "spice_order": 1
+    },
+    "R1": {
+     "x": -48,
+     "y": 16,
+     "spice_order": 2
+    },
+    "I2": {
+     "x": 48,
+     "y": -16,
+     "spice_order": 3
+    },
+    "R2": {
+     "x": 48,
+     "y": 16,
+     "spice_order": 4
+    }
+   }
+  },
+  "ltline": {
+   "prefix": "O",
+   "pins": {
+    "I1": {
+     "x": -48,
+     "y": -16,
+     "spice_order": 1
+    },
+    "R1": {
+     "x": -48,
+     "y": 16,
+     "spice_order": 2
+    },
+    "I2": {
+     "x": 48,
+     "y": -16,
+     "spice_order": 3
+    },
+    "R2": {
+     "x": 48,
+     "y": 16,
+     "spice_order": 4
+    }
+   }
+  },
+  "load": {
+   "prefix": "I",
+   "pins": {
+    "A": {
+     "x": 16,
+     "y": 0,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 16,
+     "y": 64,
+     "spice_order": 2
+    }
+   }
+  },
+  "load2": {
+   "prefix": "I",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "FerriteBead": {
+   "prefix": "L_Ferrite_Bead",
+   "pins": {
+    "A": {
+     "x": 0,
+     "y": -32,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 32,
+     "spice_order": 2
+    }
+   }
+  },
+  "FerriteBead2": {
+   "prefix": "L_Ferrite_Bead",
+   "pins": {
+    "A": {
+     "x": 0,
+     "y": -32,
+     "spice_order": 1
+    },
+    "B": {
+     "x": 0,
+     "y": 32,
+     "spice_order": 2
+    }
+   }
+  },
+  "fra": {
+   "prefix": "@",
+   "pins": {
+    "OUT": {
+     "x": 0,
+     "y": -64,
+     "spice_order": 1
+    },
+    "IN": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 2
+    }
+   }
+  },
+  "fraprobe": {
+   "prefix": "&",
+   "pins": {
+    "O+": {
+     "x": 48,
+     "y": -80,
+     "spice_order": 1
+    },
+    "O": {
+     "x": 48,
+     "y": -16,
+     "spice_order": 2
+    },
+    "I+": {
+     "x": -48,
+     "y": -80,
+     "spice_order": 3
+    },
+    "I": {
+     "x": -48,
+     "y": -16,
+     "spice_order": 4
+    }
+   }
+  },
+  "ISO16750-2": {
+   "prefix": "X",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  },
+  "ISO7637-2": {
+   "prefix": "X",
+   "pins": {
+    "+": {
+     "x": 0,
+     "y": 0,
+     "spice_order": 1
+    },
+    "-": {
+     "x": 0,
+     "y": 80,
+     "spice_order": 2
+    }
+   }
+  }
+ }
+}

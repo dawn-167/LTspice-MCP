@@ -1,0 +1,31 @@
+.DS_Store
+**/.DS_Store
+__pycache__/
+**/__pycache__/
+*.py[cod]
+**/*.py[cod]
+
+# 生成物：打一次仿真就会重新出现
+**/*.raw
+**/*.op.raw
+**/*.db
+**/*.log
+**/*.bak
+**/*.bak_*
+
+# 测试临时目录 / 第三方参考 / 安装包
+_auto_test/
+_installer/
+_ref_github/
+
+# Private local material is excluded via .git/info/exclude, not this public file.
+
+
+# 原理图与仿真源文件：只在本地，不进入公开仓库
+**/*.asc
+**/*.asy
+**/*.cir
+**/*.net
+**/*.lib
+**/*.pdf
+**/*.xlsx
