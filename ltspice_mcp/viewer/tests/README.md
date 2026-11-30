@@ -77,7 +77,9 @@ sh ltspice_mcp/viewer/tests/install_pre_commit.sh
 ## CI guard
 
 `.github/workflows/viewer-regression.yml` runs the same fixture in headless
-Chromium on every push and pull request that touches `ltspice_mcp/viewer/**`.
+Chromium on every push and pull request. Running on every change keeps the
+required status check present for README-only or other non-viewer PRs; a
+viewer-only path filter would leave those PRs stuck at "Expected".
 
 For a hard merge gate, protect `main` in GitHub and require the
 `viewer-regression / wave-regression` status check before merging. Without that
