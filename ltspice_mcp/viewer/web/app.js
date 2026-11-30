@@ -23,6 +23,7 @@
     selectedDevice: null,
     selectedNet: null,
     selectedPwm: null,
+    pwmAutoTrace: null,
     pwmDraft: null,
     pwmRun: null,
     pwmStatus: { kind: "idle", text: "本地仿真 · 按需启动" },
@@ -151,6 +152,7 @@
     state.selectedDevice = null;
     state.selectedNet = null;
     state.selectedPwm = null;
+    state.pwmAutoTrace = null;
     state.pwmDraft = null;
     state.pwmRun = null;
     state.pwmStatus = { kind: "idle", text: "本地仿真 · 按需启动" };
@@ -173,6 +175,7 @@
       selectedDevice: state.selectedDevice,
       selectedNet: state.selectedNet,
       selectedPwm: state.selectedPwm,
+      pwmAutoTrace: state.pwmAutoTrace,
       pwmDraft: state.pwmDraft ? { ...state.pwmDraft } : null,
       view: state.view ? { ...state.view } : null,
       waveView: state.waveView ? { ...state.waveView } : null,
@@ -196,6 +199,8 @@
       ? snapshot.selectedNet : null;
     const pwmRefs = new Set(pwmSources().map((p) => p.ref));
     state.selectedPwm = pwmRefs.has(snapshot.selectedPwm) ? snapshot.selectedPwm : null;
+    state.pwmAutoTrace = state.selectedPwm && snapshot.pwmAutoTrace
+      && signalNames.has(snapshot.pwmAutoTrace) ? snapshot.pwmAutoTrace : null;
     state.pwmDraft = state.selectedPwm && snapshot.pwmDraft?.ref === state.selectedPwm
       ? { ...snapshot.pwmDraft } : null;
     if (snapshot.view) state.view = { ...snapshot.view };
@@ -294,7 +299,12 @@
   }
 
   function visibleDevices(v = state.viewer) {
-    return (v?.devices || []).filter((d) => !d.sim_only);
+    // PWM sources are virtual simulation devices, but they are also real
+    // clickable blocks in the schematic. Keep them in the netlist so the
+    // left-hand row and the PWM hotspot behave like every other component.
+    const pwmRefs = new Set((v?.pwm || []).map((p) => String(p.ref || "").toLowerCase()));
+    return (v?.devices || []).filter((d) =>
+      !d.sim_only || pwmRefs.has(String(d.ref || "").toLowerCase()));
   }
 
   function contentBox() {
@@ -383,6 +393,7 @@
 
     if (!state.eventsBound) {
       bindEvents();
+      syncSearchClear();
       state.eventsBound = true;
     }
   }
@@ -428,7 +439,7 @@
         const selected = h.kind === "ref"
           ? state.selectedDevice === h.ref
           : h.kind === "pwm"
-            ? state.selectedPwm === h.ref
+            ? (state.selectedPwm === h.ref || state.selectedDevice === h.ref)
             : state.selectedNet === netName;
         const attrs = {
           x: h.x, y: h.y, width: h.w, height: h.h,
@@ -800,6 +811,12 @@
   }
 
   function focusDeviceInspector(ref) {
+    // The probe pager can point at Vpwm even though it is sim_only; route it
+    // through the PWM editor rather than rendering a generic device card.
+    if (pwmSourceByRef(ref)) {
+      selectPwmSource(ref, { keep: true });
+      return;
+    }
     const previous = state.selectedDevice;
     state.selectedDevice = ref;
     state.selectedNet = null;
@@ -978,9 +995,19 @@
   }
 
   function pwmNetSignal(source) {
-    if (!source?.net) return null;
+    if (!source) return null;
+    const signals = state.viewer?.signals || [];
+    // A PWM source usually has both a device voltage V(Vpwm) and a raw node
+    // voltage V(N$xx). Prefer the named source voltage so clicking the block
+    // does not expose LTspice's internal node name in the legend.
+    const refKey = String(source.ref || "").toLowerCase();
+    const byRef = signals.find((s) => s.kind === "voltage"
+      && (String(s.subject || "").toLowerCase() === refKey
+        || String(s.ref || "").toLowerCase() === refKey));
+    if (byRef) return byRef;
+    if (!source.net) return null;
     const key = String(source.net).toLowerCase();
-    return (state.viewer?.signals || []).find((s) =>
+    return signals.find((s) =>
       s.kind === "voltage" && (String(s.subject || "").toLowerCase() === key ||
         String(s.net || "").toLowerCase() === key)) || null;
   }
@@ -1086,8 +1113,6 @@
     $("#probeMeta").textContent = [source.ref, source.net ? `net ${source.net}` : "", "PULSE"].filter(Boolean).join(" · ");
     $("#pwmDuty").value = String(Math.round(draft.duty));
     $("#pwmDutyValue").textContent = `${Math.round(draft.duty)}%`;
-    $("#pwmHigh").value = formatPwmVoltage(draft.high);
-    $("#pwmLow").value = formatPwmVoltage(draft.low);
     $("#pwmPeriod").textContent = fmtTime(draft.period);
     $("#pwmEdge").textContent = fmtTime(Math.max(draft.rise, draft.fall));
     $("#pwmApply").disabled = state.pwmBusy;
@@ -1128,19 +1153,63 @@
     }).join(" · ");
   }
 
-  function selectPwmSource(ref) {
+  function clearPwmSelection() {
+    // If the trace was already selected before the PWM card was opened, there
+    // is no auto-trace marker. Resolve the source's own V(REF) so a second
+    // click still removes the waveform the user sees.
+    const source = state.selectedPwm ? pwmSourceByRef(state.selectedPwm) : null;
+    const sourceTrace = source ? (pwmNetSignal(source)?.name || null) : null;
+    const oldTrace = state.pwmAutoTrace || sourceTrace;
+    state.selectedPwm = null;
+    state.pwmAutoTrace = null;
+    state.pwmDraft = null;
+    state.pwmRun = null;
+    state.pwmStatus = { kind: "idle", text: "本地仿真 · 按需启动" };
+    if (oldTrace && state.selected.includes(oldTrace)) {
+      deselectSignal(oldTrace);
+      state.selectedDevice = latestActiveDevice();
+    }
+    renderSvg();
+    renderDeviceSelection();
+    renderSignalSelection();
+    renderLegend();
+    renderProbe();
+    drawWave();
+  }
+
+  function selectPwmSource(ref, options = {}) {
     const source = pwmSourceByRef(ref);
     if (!source) return;
+    // Clicking the already selected PWM block again clears the source card and
+    // its auto-added trace, matching the device-toggle behaviour.
+    if (!options.keep && state.selectedPwm === source.ref) {
+      clearPwmSelection();
+      return;
+    }
+    if (state.selectedPwm && state.selectedPwm !== source.ref) {
+      clearPwmSelection();
+    }
     state.selectedPwm = source.ref;
     state.selectedDevice = null;
     state.selectedNet = null;
+    state.pwmAutoTrace = null;
     ensurePwmDraft(source);
     renderSvg();
     renderDeviceSelection();
     renderProbe();
     const sig = pwmNetSignal(source);
-    if (sig && !state.selected.includes(sig.name)) {
-      addSignal(sig.name);
+    if (sig) {
+      if (!state.selected.includes(sig.name)) {
+        if (addSignal(sig.name)) state.pwmAutoTrace = sig.name;
+      } else {
+        // The user may have selected V(Vpwm) manually before opening the
+        // source card. Remember it as the PWM trace so toggling the block off
+        // removes it too.
+        state.pwmAutoTrace = sig.name;
+        renderSignalSelection();
+        renderLegend();
+        drawWave();
+      }
     } else {
       renderSignalSelection();
       renderLegend();
@@ -1212,7 +1281,7 @@
     };
     const elapsed = Number.isFinite(+data.elapsed_s) ? `${(+data.elapsed_s).toFixed(1)} s` : "完成";
     setPwmStatus("ok", `已重跑 · ${elapsed} · ${signals.length} signals · 结果已驻留本页`);
-    toast(`PWM 已应用：${Math.round(draft.duty)}% · ${formatPwmVoltage(draft.high)}/${formatPwmVoltage(draft.low)} V`);
+    toast(`PWM 已应用：${Math.round(draft.duty)}% · ${fmtTime(draft.period)} 周期`);
     renderProbe();
   }
 
@@ -1316,7 +1385,6 @@
     card.classList.remove("is-paged");
     const pwmSource = state.selectedPwm ? pwmSourceByRef(state.selectedPwm) : null;
     card.classList.toggle("is-pwm", Boolean(pwmSource));
-    app.classList.toggle("has-pwm", Boolean(pwmSource));
     if (eyebrow) eyebrow.textContent = pwmSource ? "PWM SOURCE" : "INSPECT";
     if (pwmSource) {
       card.hidden = false;
@@ -1544,71 +1612,6 @@
     return lo;
   }
 
-  // A trace is treated as digital only when almost every finite sample sits
-  // on one of two rails. PWM/clock traces then get vertical transitions
-  // instead of a diagonal stretched across one decimation interval.
-  function traceLevels(values, i0 = 0, i1 = values.length - 1) {
-    // Score the *visible* slice, not the full record. A long record can hold
-    // a huge startup transient outside the current window; using that global
-    // min/max makes a later zoomed-in segment map outside the local y-axis and
-    // disappear. Levels must follow the same window as the axis range.
-    let lo = Infinity, hi = -Infinity, n = 0;
-    const start = Math.max(0, i0);
-    const end = Math.min(values.length - 1, i1);
-    for (let i = start; i <= end; i += 1) {
-      const v = values[i];
-      if (!Number.isFinite(v)) continue;
-      n += 1;
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    }
-    if (n < 2 || !(hi - lo > 1e-9)) return { lo, hi, digital: false };
-    const band = (hi - lo) * 0.02;
-    let low = 0, high = 0, mid = 0;
-    for (let i = start; i <= end; i += 1) {
-      const v = values[i];
-      if (!Number.isFinite(v)) continue;
-      if (v <= lo + band) low += 1;
-      else if (v >= hi - band) high += 1;
-      else mid += 1;
-    }
-    return { lo, hi, digital: low > 0 && high > 0 && mid / n <= 0.10 };
-  }
-
-  function drawDigitalTrace(ctx, s, times, i0, i1, xOf, yOf, levels) {
-    const values = s.values;
-    const threshold = (levels.lo + levels.hi) / 2;
-    let started = false;
-    let prevLevel = 0;
-    let prevX = 0, prevY = 0;
-    for (let i = Math.max(0, i0 - 1); i < Math.min(values.length, i1 + 2); i += 1) {
-      const v = values[i];
-      if (!Number.isFinite(v)) { started = false; continue; }
-      const level = v >= threshold ? 1 : 0;
-      const x = xOf(times[i]);
-      const y = yOf(level ? levels.hi : levels.lo);
-      if (!started) {
-        ctx.moveTo(x, y);
-        started = true;
-        prevLevel = level;
-        prevX = x;
-        prevY = y;
-        continue;
-      }
-      if (level !== prevLevel) {
-        const xMid = (prevX + x) / 2;
-        ctx.lineTo(xMid, prevY);
-        ctx.lineTo(xMid, y);
-        ctx.lineTo(x, y);
-      } else {
-        ctx.lineTo(x, y);
-      }
-      prevLevel = level;
-      prevX = x;
-      prevY = y;
-    }
-  }
-
   function waveBounds() {
     const t = state.waves?.t || [];
     if (!t.length) return { t0: 0, t1: 1 };
@@ -1834,21 +1837,19 @@
       ctx.beginPath();
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 1.65;
-      const levels = traceLevels(s.values, i0 - 1, i1 + 2);
       const yOf = yOfTrace(s);
-      if (levels.digital) {
-        drawDigitalTrace(ctx, s, times, i0, i1, xOf, yOf, levels);
-      } else {
-        let started = false;
-        for (let i = Math.max(0, i0 - 1); i < Math.min(s.values.length, i1 + 2); i += 1) {
-          const t = times[i];
-          const v = s.values[i];
-          if (!Number.isFinite(v)) { started = false; continue; }
-          const x = xOf(t);
-          const y = yOf(v);
-          if (!started) { ctx.moveTo(x, y); started = true; }
-          else ctx.lineTo(x, y);
-        }
+      // Connect the actual samples in time order. The old digital-trace
+      // shortcut snapped every transition to a vertical edge at the midpoint
+      // between samples, which made an analog current look like a 1-bit step.
+      let started = false;
+      for (let i = Math.max(0, i0 - 1); i < Math.min(s.values.length, i1 + 2); i += 1) {
+        const t = times[i];
+        const v = s.values[i];
+        if (!Number.isFinite(v)) { started = false; continue; }
+        const x = xOf(t);
+        const y = yOf(v);
+        if (!started) { ctx.moveTo(x, y); started = true; }
+        else ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
@@ -1973,8 +1974,15 @@
   function clearSearchAndShowAll(showDevices = false) {
     const input = $("#searchInput");
     if (input.value) input.value = "";
+    syncSearchClear();
     if (showDevices) setSide("devices");
     applyFilter("");
+  }
+
+  function syncSearchClear() {
+    const input = $("#searchInput");
+    const clear = $("#searchClear");
+    if (clear) clear.hidden = !input.value.length;
   }
 
   // ------------------------------------------------------------------ interactions
@@ -2022,8 +2030,6 @@
       state.pwmDraft.low = b.low;
       state.pwmDraft.duty = b.duty;
       state.pwmDraft.dirty = true;
-      $("#pwmHigh").value = formatPwmVoltage(b.high);
-      $("#pwmLow").value = formatPwmVoltage(b.low);
       $("#pwmDuty").value = String(Math.round(b.duty));
       $("#pwmDutyValue").textContent = `${Math.round(b.duty)}%`;
       invalidatePwmResult("已恢复默认 · 尚未重跑");
@@ -2128,8 +2134,27 @@
       }, { passive: false });
     }
 
-    $("#searchInput").addEventListener("input", (e) => applyFilter(e.target.value));
+    $("#searchInput").addEventListener("input", (e) => {
+      syncSearchClear();
+      applyFilter(e.target.value);
+    });
+    $("#searchInput").addEventListener("search", syncSearchClear);
+    $("#searchClear")?.addEventListener("click", () => {
+      const input = $("#searchInput");
+      input.value = "";
+      syncSearchClear();
+      applyFilter("");
+      input.focus();
+    });
     $("#searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && e.target.value) {
+        e.preventDefault();
+        const input = e.target;
+        input.value = "";
+        syncSearchClear();
+        applyFilter("");
+        return;
+      }
       if (e.key !== "Enter") return;
       e.preventDefault();
       const query = e.target.value.trim().toLowerCase();
@@ -2182,10 +2207,21 @@
     }, { passive: false });
 
     let drag = null;
+    const activateHotspot = (target) => {
+      const pwm = target?.closest?.("[data-pwm]");
+      if (pwm) { selectPwmSource(pwm.dataset.pwm); return; }
+      const ref = target?.closest?.("[data-ref]");
+      if (ref) { selectDevice(ref.dataset.ref); return; }
+      const net = target?.closest?.("[data-net]");
+      if (net) selectNet(net.dataset.net);
+    };
     svg.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       cancelViewAnim();
-      drag = { x: e.clientX, y: e.clientY, view: { ...state.view }, moved: false };
+      drag = {
+        x: e.clientX, y: e.clientY, view: { ...state.view }, moved: false,
+        hit: e.target.closest?.("[data-pwm], [data-ref], [data-net]") || null,
+      };
       svg.setPointerCapture?.(e.pointerId);
     });
     svg.addEventListener("pointermove", (e) => {
@@ -2201,19 +2237,19 @@
     svg.addEventListener("pointerup", (e) => {
       if (!drag) return;
       svg.releasePointerCapture?.(e.pointerId);
-      state.suppressClick = drag.moved;
+      // Pointer capture can retarget click at <svg> in Chromium. Activate the
+      // hotspot captured at pointerdown, and suppress the retargeted click.
+      const activate = !drag.moved && drag.hit;
+      const hit = drag.hit;
+      state.suppressClick = true;
       drag = null;
       setTimeout(() => { state.suppressClick = false; }, 0);
+      if (activate) activateHotspot(hit);
     });
     svg.addEventListener("pointercancel", () => { drag = null; });
     svg.addEventListener("click", (e) => {
       if (state.suppressClick) return;
-      const pwm = e.target.closest("[data-pwm]");
-      if (pwm) { selectPwmSource(pwm.dataset.pwm); return; }
-      const ref = e.target.closest("[data-ref]");
-      if (ref) { selectDevice(ref.dataset.ref); return; }
-      const net = e.target.closest("[data-net]");
-      if (net) selectNet(net.dataset.net);
+      activateHotspot(e.target);
     });
 
     canvas.addEventListener("pointermove", wavePointerMove);

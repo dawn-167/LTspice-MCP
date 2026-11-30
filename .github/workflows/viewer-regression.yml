@@ -19,5 +19,11 @@ jobs:
           python -m pip install -r ltspice_mcp/viewer/tests/requirements.txt
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+      - name: Run viewer data unit regressions
+        run: python -m unittest ltspice_mcp.viewer.tests.test_device_voltage_sign -v
       - name: Run waveform regression
         run: python ltspice_mcp/viewer/tests/run_wave_regression_playwright.py
+      - name: Run PWM toggle regression
+        run: python ltspice_mcp/viewer/tests/run_pwm_toggle_regression_playwright.py
+      - name: Run trace interpolation regression
+        run: python ltspice_mcp/viewer/tests/run_trace_interpolation_regression_playwright.py
