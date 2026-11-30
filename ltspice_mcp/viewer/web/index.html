@@ -69,7 +69,7 @@
       <div class="panel-bar">
         <div class="panel-title">
           <span class="eyebrow">SCHEMATIC</span>
-          <h2 id="schematicTitle">Untitled circuit</h2>
+          <div class="title-line"><h2 id="schematicTitle">Untitled circuit</h2><div class="sheet-pager" id="sheetPager" role="tablist" aria-label="切换 sheet"></div></div>
         </div>
         <div class="view-controls">
           <button class="mini-button" id="zoomOut" type="button" title="缩小" aria-label="缩小">−</button>
@@ -98,6 +98,33 @@
           </div>
           <div class="probe-pins" id="probePins"></div>
           <div class="probe-signals" id="probeSignals"></div>
+          <div class="pwm-editor" id="pwmEditor" hidden>
+            <div class="pwm-preview-wrap">
+              <canvas id="pwmPreview" aria-label="PWM 波形预览"></canvas>
+              <span class="pwm-preview-shade" aria-hidden="true"></span>
+            </div>
+            <div class="pwm-field pwm-duty-field">
+              <div class="pwm-field-label"><span>DUTY</span><strong id="pwmDutyValue">50%</strong></div>
+              <input id="pwmDuty" type="range" min="0" max="100" step="1" value="50" aria-label="PWM 占空比">
+            </div>
+            <div class="pwm-volts">
+              <label class="pwm-field">
+                <span>HIGH</span>
+                <span class="pwm-number"><input id="pwmHigh" type="number" step="0.01" readonly aria-readonly="true" aria-label="PWM 高电平（由原理图固定）"><em>V</em></span>
+              </label>
+              <label class="pwm-field">
+                <span>LOW</span>
+                <span class="pwm-number"><input id="pwmLow" type="number" step="0.01" readonly aria-readonly="true" aria-label="PWM 低电平（由原理图固定）"><em>V</em></span>
+              </label>
+            </div>
+            <div class="pwm-fixed-line"><span>PERIOD</span><code id="pwmPeriod">1 ms</code><span>EDGE</span><code id="pwmEdge">1 µs</code></div>
+            <div class="pwm-actions">
+              <button class="pwm-apply" id="pwmApply" type="button">应用并重跑</button>
+              <button class="pwm-reset" id="pwmReset" type="button">恢复默认</button>
+            </div>
+            <div class="pwm-measures" id="pwmMeasures" hidden></div>
+            <div class="pwm-status" id="pwmStatus" data-kind="idle">本地仿真 · 按需启动</div>
+          </div>
           <div class="probe-pager" id="probePager" role="tablist" aria-label="切换检查器件" hidden></div>
         </div>
         <div class="toast" id="toast" hidden></div>
@@ -135,7 +162,7 @@
   <footer class="statusbar">
     <span id="statusSource">schematic-only</span>
     <span id="statusCounts">0 devices · 0 nets · 0 signals</span>
-    <span class="status-right">SpiceView 1.0 · viewer-v2</span>
+    <span class="status-right" id="statusRight">SpiceView 1.0 · viewer-v2</span>
   </footer>
 
   <div class="loading" id="loading">

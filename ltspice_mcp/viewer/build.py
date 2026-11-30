@@ -300,8 +300,12 @@ def _read_waveforms(raw_path, names, max_points):
     if not t:
         return None, "raw contains no time/sweep points"
     # ASCII raw readers may ignore max_points; enforce the hard cap here so a
-    # 5 MB JSON payload never sneaks into the page.
-    local_stride = max(1, len(t) // max(1, int(max_points)))
+    # 5 MB JSON payload never sneaks into the page.  A reader that already
+    # honours max_points can return a few extra samples because it decimates
+    # by an integer stride; do not divide by ten again just because the result
+    # is slightly over the requested budget.
+    limit = max(1, int(max_points))
+    local_stride = math.ceil(len(t) / limit) if len(t) > limit * 1.05 else 1
     if local_stride > 1:
         t = t[::local_stride]
         sig = {name: (values[::local_stride] if values else values)
@@ -569,6 +573,76 @@ def _build_waveform(url, waves, selected):
     t = waves.get("t") or []
     return {"file": url, "signals": selected, "points": len(t),
             "t0": t[0] if t else 0, "t1": t[-1] if t else 0}
+
+
+_SPICE_SUFFIX = {
+    "t": 1e12, "g": 1e9, "meg": 1e6, "k": 1e3,
+    "m": 1e-3, "u": 1e-6, "µ": 1e-6, "n": 1e-9,
+    "p": 1e-12, "f": 1e-15,
+}
+
+
+def _spice_number(token):
+    """Parse a scalar SPICE value (3.3 / 1u / 0.5m).  Return None if not numeric."""
+    text = str(token or "").strip()
+    m = re.fullmatch(r"([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)([a-zA-Zµ]*)", text)
+    if not m:
+        return None
+    try:
+        value = float(m.group(1))
+    except ValueError:
+        return None
+    suffix = m.group(2).lower()
+    if suffix:
+        if suffix not in _SPICE_SUFFIX:
+            return None
+        value *= _SPICE_SUFFIX[suffix]
+    return value
+
+
+def _parse_pulse(value):
+    """Return the seven PULSE() scalars as seconds/volts, or None."""
+    m = re.search(r"\bPULSE\s*\(\s*([^)]*)\)", str(value or ""), re.I)
+    if not m:
+        return None
+    parts = [p for p in re.split(r"[\s,]+", m.group(1).strip()) if p]
+    if len(parts) < 7:
+        return None
+    nums = [_spice_number(p) for p in parts[:7]]
+    if any(v is None for v in nums):
+        return None
+    low, high, delay, rise, fall, width, period = nums
+    if period <= 0 or width < 0:
+        return None
+    return {
+        "low": low, "high": high, "delay": delay,
+        "rise": rise, "fall": fall, "width": width, "period": period,
+    }
+
+
+def _pwm_sources(symbols):
+    """Expose voltage sources whose Value is a PULSE() as editable PWM channels.
+
+    This is a frontend hint only: the source remains the LTspice source of truth.
+    The optional ``bridge`` object is added by a local build, never by the
+    public builder, so a distributed viewer opens read-only without a service.
+    """
+    out = []
+    for sym in symbols:
+        pulse = _parse_pulse(sym.get("value"))
+        if not pulse:
+            continue
+        pins = sym.get("pins") or []
+        positive = next((p for p in pins if str(p.get("name", "")).upper() in ("P", "+", "POS")), None)
+        net = positive.get("net") if positive else (pins[0].get("net") if pins else None)
+        out.append({
+            "ref": sym.get("ref"),
+            "net": net,
+            "label": "PWM",
+            "value": sym.get("value"),
+            "pulse": pulse,
+        })
+    return out
 
 
 # ----------------------------------------------------------------- public builder
@@ -913,6 +987,7 @@ def build(asc_path, raw_path=None, out_dir=None, *, max_points=DEFAULT_POINTS,
     wave_doc = _build_waveform(schema.WAVES_JSON, waves, selected)
     if integrity:
         wave_doc["integrity"] = integrity
+    pwm_sources = _pwm_sources(device_rows)
     viewer = schema.document(
         title=Path(asc_path).stem,
         source=os.path.basename(asc_path),
@@ -942,6 +1017,7 @@ def build(asc_path, raw_path=None, out_dir=None, *, max_points=DEFAULT_POINTS,
         labels=labels,
         background=background,
         hotspots=hotspots,
+        pwm=pwm_sources,
     )
     errors = schema.validate(viewer)
     if errors:

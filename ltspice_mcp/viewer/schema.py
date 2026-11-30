@@ -27,7 +27,7 @@ COLORS = [
 
 def document(*, title, source, sheet, symbols, wires, flags, junctions,
              devices, nets, signals, waveform, provenance, labels=None,
-             background=None, hotspots=None):
+             background=None, hotspots=None, pwm=None):
     """Build the JSON document consumed by ``web/app.js``.
 
     The builder is intentionally permissive: the frontend should be able to
@@ -55,6 +55,7 @@ def document(*, title, source, sheet, symbols, wires, flags, junctions,
         "signals": signals,
         "waveform": waveform,
         "provenance": provenance,
+        **({"pwm": pwm} if pwm else {}),
     }
 
 

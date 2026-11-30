@@ -1544,10 +1544,40 @@ def read_raw_arrays(raw_path, wanted, max_points=200000):
 
     out = {"time": [], "signals": {sg: [] for sg in wanted}, "points": 0,
            "total": npts, "stride": stride, "layout": layout}
-    if _np is None or npts < 2:
+    if npts < 2:
         d = read_raw(raw_path, wanted, max_points)
         out.update({"time": d.get("time_or_sweep", []), "signals": d.get("signals", {}),
                     "points": d.get("points", 0), "resampled": True})
+        return out
+
+    # Without numpy, read_raw() intentionally downsamples to 2000 points for
+    # the metrics path.  The viewer needs the requested budget, so decode the
+    # binary records directly with struct and the already-computed stride.
+    if _np is None:
+        times = []
+        traces = {sg: [] for sg in wanted}
+        idx = 0
+        while idx < npts:
+            base = off + idx * rec
+            if base + rec > len(blob):
+                break
+            if layout.startswith("all double"):
+                row = struct.unpack_from("<%dd" % nvar, blob, base)
+                t = row[0]
+                for sg, k in cols.items():
+                    traces[sg].append(float(row[k]) if k is not None and k < nvar else 0.0)
+            else:
+                t = struct.unpack_from("<d", blob, base)[0]
+                for sg, k in cols.items():
+                    traces[sg].append(
+                        float(struct.unpack_from("<f", blob, base + 8 + 4 * (k - 1))[0])
+                        if k is not None and k > 0 else 0.0
+                    )
+            times.append(float(t))
+            idx += stride
+        out["time"] = times
+        out["signals"] = traces
+        out["points"] = len(times)
         return out
 
     if layout == "double+float32":

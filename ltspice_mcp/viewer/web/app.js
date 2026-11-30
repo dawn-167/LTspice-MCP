@@ -22,6 +22,11 @@
     deviceOrder: [],
     selectedDevice: null,
     selectedNet: null,
+    selectedPwm: null,
+    pwmDraft: null,
+    pwmRun: null,
+    pwmStatus: { kind: "idle", text: "本地仿真 · 按需启动" },
+    pwmBusy: false,
     view: null,
     fit: null,
     waveView: null,
@@ -145,6 +150,11 @@
     state.deviceOrder = [];
     state.selectedDevice = null;
     state.selectedNet = null;
+    state.selectedPwm = null;
+    state.pwmDraft = null;
+    state.pwmRun = null;
+    state.pwmStatus = { kind: "idle", text: "本地仿真 · 按需启动" };
+    state.pwmBusy = false;
     state.view = null;
     state.fit = null;
     state.waveView = null;
@@ -162,6 +172,8 @@
       deviceOrder: state.deviceOrder.slice(),
       selectedDevice: state.selectedDevice,
       selectedNet: state.selectedNet,
+      selectedPwm: state.selectedPwm,
+      pwmDraft: state.pwmDraft ? { ...state.pwmDraft } : null,
       view: state.view ? { ...state.view } : null,
       waveView: state.waveView ? { ...state.waveView } : null,
     });
@@ -182,6 +194,10 @@
       ? snapshot.selectedDevice : null;
     state.selectedNet = netNames.has(snapshot.selectedNet)
       ? snapshot.selectedNet : null;
+    const pwmRefs = new Set(pwmSources().map((p) => p.ref));
+    state.selectedPwm = pwmRefs.has(snapshot.selectedPwm) ? snapshot.selectedPwm : null;
+    state.pwmDraft = state.selectedPwm && snapshot.pwmDraft?.ref === state.selectedPwm
+      ? { ...snapshot.pwmDraft } : null;
     if (snapshot.view) state.view = { ...snapshot.view };
     if (snapshot.waveView) {
       setWaveView(snapshot.waveView.t0, snapshot.waveView.t1);
@@ -411,14 +427,22 @@
         const netName = h.kind === "net" ? (h.net || h.name) : null;
         const selected = h.kind === "ref"
           ? state.selectedDevice === h.ref
-          : state.selectedNet === netName;
+          : h.kind === "pwm"
+            ? state.selectedPwm === h.ref
+            : state.selectedNet === netName;
         const attrs = {
           x: h.x, y: h.y, width: h.w, height: h.h,
-          class: `hotspot${selected ? " is-selected" : ""}`,
-          "data-ref": h.ref || null,
+          class: `hotspot${h.kind === "pwm" ? " is-pwm" : ""}${selected ? " is-selected" : ""}`,
+          "data-ref": h.kind === "ref" ? (h.ref || null) : null,
           "data-net": netName,
+          "data-pwm": h.kind === "pwm" ? (h.ref || null) : null,
         };
-        el("rect", attrs, hotLayer);
+        const node = el("rect", attrs, hotLayer);
+        if (h.kind === "pwm") {
+          const title = document.createElementNS(SVG_NS, "title");
+          title.textContent = `${h.name || "PWM"} · ${h.ref || ""}`;
+          node.appendChild(title);
+        }
       }
       updateZoomLabel();
       return;
@@ -582,7 +606,9 @@
     if (hotspots.length) {
       const h = hotspots.find((item) => kind === "ref"
         ? item.kind === "ref" && item.ref === value
-        : item.kind === "net" && String(item.net || "").toLowerCase() === String(value).toLowerCase());
+        : kind === "net"
+          ? item.kind === "net" && String(item.net || "").toLowerCase() === String(value).toLowerCase()
+          : item.kind === "pwm" && item.ref === value);
       if (h) {
         if (kind === "ref") {
           // The PDF hotspot is only the reference text, not the symbol body.
@@ -594,6 +620,8 @@
           const fw = h.w * (wide ? 3.2 : 3.0);
           const fh = h.h * (wide ? 4.2 : 4.0);
           box = { x: h.x - fw * 0.16, y: h.y - fh * 0.18, w: fw, h: fh };
+        } else if (kind === "pwm") {
+          box = { x: h.x - h.w * 0.8, y: h.y - h.h * 1.4, w: h.w * 2.6, h: h.h * 3.8 };
         } else {
           box = { x: h.x - h.w * 0.55, y: h.y - h.h * 0.55, w: h.w * 2.1, h: h.h * 2.1 };
         }
@@ -775,6 +803,7 @@
     const previous = state.selectedDevice;
     state.selectedDevice = ref;
     state.selectedNet = null;
+    state.selectedPwm = null;
     renderSvg();
     renderDeviceSelection();
     renderProbe();
@@ -798,6 +827,11 @@
   function selectDevice(ref, options = {}) {
     const device = state.devices.get(ref);
     if (!device) return;
+    if (pwmSourceByRef(ref)) {
+      selectPwmSource(ref);
+      return;
+    }
+    state.selectedPwm = null;
     const owned = ownedSelectedSignals(ref);
     const isCurrent = state.selectedDevice === ref;
     if (owned.length) {
@@ -848,6 +882,7 @@
     const canonical = (state.viewer.nets || []).find((n) => n.name.toLowerCase() === key)?.name || net;
     state.selectedNet = canonical;
     state.selectedDevice = null;
+    state.selectedPwm = null;
     renderSvg();
     renderProbe();
     const sig = (state.viewer.signals || []).find((s) =>
@@ -857,6 +892,389 @@
     else if (!probeInRail()) toast(`raw 里没有 V(${canonical}) 这个向量。`);
     if (window.innerWidth <= 900 && state.activePane !== "schematic") setPane("schematic");
     requestAnimationFrame(() => focusSelection("net", canonical));
+  }
+
+  // ------------------------------------------------------------------ PWM source editor
+  function parseSpiceScalar(token) {
+    const m = String(token || "").trim().match(/^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)([a-zA-Zµ]*)$/);
+    if (!m) return null;
+    const suffix = (m[2] || "").toLowerCase();
+    const mul = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, "µ": 1e-6,
+      n: 1e-9, p: 1e-12, f: 1e-15 }[suffix];
+    if (suffix && mul === undefined) return null;
+    const n = Number(m[1]);
+    return Number.isFinite(n) ? n * (mul || 1) : null;
+  }
+
+  function parsePulseText(value) {
+    const m = String(value || "").match(/\bPULSE\s*\(\s*([^)]*)\)/i);
+    if (!m) return null;
+    const parts = m[1].trim().split(/[\s,]+/).filter(Boolean);
+    if (parts.length < 7) return null;
+    const nums = parts.slice(0, 7).map(parseSpiceScalar);
+    if (nums.some((v) => !Number.isFinite(v))) return null;
+    const [low, high, delay, rise, fall, width, period] = nums;
+    if (!(period > 0) || width < 0) return null;
+    return { low, high, delay, rise, fall, width, period };
+  }
+
+  function normalizePulse(pulse, value) {
+    const p = pulse && Number.isFinite(+pulse.period) ? pulse : parsePulseText(value);
+    if (!p) return null;
+    return {
+      low: Number.isFinite(+p.low) ? +p.low : 0,
+      high: Number.isFinite(+p.high) ? +p.high : 3.3,
+      delay: Number.isFinite(+p.delay) ? +p.delay : 0,
+      rise: Number.isFinite(+p.rise) ? +p.rise : 1e-6,
+      fall: Number.isFinite(+p.fall) ? +p.fall : 1e-6,
+      width: Number.isFinite(+p.width) ? +p.width : 0.5e-3,
+      period: Number.isFinite(+p.period) && +p.period > 0 ? +p.period : 1e-3,
+    };
+  }
+
+  function pwmSources() {
+    if (!state.viewer) return [];
+    const listed = Array.isArray(state.viewer.pwm) ? state.viewer.pwm : [];
+    const out = [];
+    for (const p of listed) {
+      if (!p || !p.ref) continue;
+      const d = state.devices.get(p.ref);
+      const pulse = normalizePulse(p.pulse, p.value || d?.value);
+      if (!pulse) continue;
+      out.push({
+        ...p,
+        label: p.label || "PWM",
+        net: p.net || (d?.pins || []).find((pin) => ["P", "+", "POS"].includes(String(pin.name).toUpperCase()))?.net || null,
+        value: p.value || d?.value || "",
+        pulse,
+        bridge: p.bridge && typeof p.bridge === "object" ? p.bridge : {},
+      });
+    }
+    if (out.length) return out;
+    // Older viewer data had no explicit PWM metadata. Recognise a voltage
+    // source with a literal PULSE() value so a rebuilt page still gets the card.
+    for (const d of state.devices.values()) {
+      const pulse = parsePulseText(d?.value);
+      if (!pulse) continue;
+      const plus = (d.pins || []).find((pin) => ["P", "+", "POS"].includes(String(pin.name).toUpperCase()));
+      out.push({
+        ref: d.ref, net: plus?.net || null, label: "PWM", value: d.value,
+        pulse, bridge: {},
+      });
+    }
+    return out;
+  }
+
+  function pwmSourceByRef(ref) {
+    return pwmSources().find((p) => p.ref === ref) || null;
+  }
+
+  function pwmBridgeFor(source) {
+    const bridge = source?.bridge || {};
+    return {
+      url: bridge.url || "http://127.0.0.1:8765/pwm/run",
+      token: bridge.token || "",
+    };
+  }
+
+  function pwmNetSignal(source) {
+    if (!source?.net) return null;
+    const key = String(source.net).toLowerCase();
+    return (state.viewer?.signals || []).find((s) =>
+      s.kind === "voltage" && (String(s.subject || "").toLowerCase() === key ||
+        String(s.net || "").toLowerCase() === key)) || null;
+  }
+
+  function ensurePwmDraft(source) {
+    if (state.pwmDraft?.ref === source.ref) return state.pwmDraft;
+    const pulse = source.pulse || { low: 0, high: 3.3, width: 0.5e-3, period: 1e-3, rise: 1e-6, fall: 1e-6 };
+    const period = pulse.period > 0 ? pulse.period : 1e-3;
+    state.pwmDraft = {
+      ref: source.ref,
+      high: Number(pulse.high),
+      low: Number(pulse.low),
+      duty: clamp((Number(pulse.width) / period) * 100, 0, 100),
+      period,
+      rise: Number(pulse.rise) || 1e-6,
+      fall: Number(pulse.fall) || 1e-6,
+      dirty: false,
+      baseline: {
+        high: Number(pulse.high), low: Number(pulse.low),
+        duty: clamp((Number(pulse.width) / period) * 100, 0, 100),
+      },
+    };
+    return state.pwmDraft;
+  }
+
+  function formatPwmVoltage(v) {
+    return trimFixed(Number(v).toFixed(3));
+  }
+
+  function setPwmStatus(kind, text) {
+    state.pwmStatus = { kind, text };
+    const el = $("#pwmStatus");
+    if (!el) return;
+    el.dataset.kind = kind;
+    el.textContent = "";
+    if (kind === "run") {
+      const dot = document.createElement("span");
+      dot.className = "pwm-spinner";
+      el.appendChild(dot);
+    }
+    el.appendChild(document.createTextNode(text));
+  }
+
+  function drawPwmPreview() {
+    const canvas = $("#pwmPreview");
+    const editor = $("#pwmEditor");
+    if (!canvas || !editor || editor.hidden) return;
+    const draft = state.pwmDraft;
+    if (!draft) return;
+    const W = Math.max(40, canvas.clientWidth || 260);
+    const H = Math.max(20, canvas.clientHeight || 52);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    const ctx2 = canvas.getContext("2d");
+    ctx2.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx2.clearRect(0, 0, W, H);
+    const padX = 8, padTop = 8, padBottom = 7;
+    const pW = Math.max(20, W - padX * 2);
+    const pH = Math.max(16, H - padTop - padBottom);
+    const low = Number(draft.low), high = Number(draft.high);
+    let v0 = Math.min(low, high), v1 = Math.max(low, high);
+    if (!(v1 > v0)) { const pad = Math.max(Math.abs(v1), 1) * 0.2; v0 -= pad; v1 += pad; }
+    else { const pad = (v1 - v0) * 0.14; v0 -= pad; v1 += pad; }
+    const yOf = (v) => padTop + (1 - (v - v0) / (v1 - v0)) * pH;
+    const xOf = (u) => padX + u * pW;
+    const duty = clamp(Number(draft.duty) || 0, 0, 100) / 100;
+    const cycles = 2;
+    ctx2.lineWidth = 1.6;
+    ctx2.strokeStyle = "#67e8f9";
+    ctx2.beginPath();
+    for (let c = 0; c < cycles; c += 1) {
+      const a = c / cycles, b = (c + 1) / cycles;
+      const hiEnd = a + (b - a) * duty;
+      if (c === 0) ctx2.moveTo(xOf(a), yOf(low));
+      ctx2.lineTo(xOf(a), yOf(low));
+      if (duty > 0) {
+        ctx2.lineTo(xOf(a), yOf(high));
+        ctx2.lineTo(xOf(hiEnd), yOf(high));
+      }
+      if (duty < 1) {
+        ctx2.lineTo(xOf(hiEnd), yOf(low));
+      }
+      ctx2.lineTo(xOf(b), yOf(low));
+    }
+    ctx2.stroke();
+    ctx2.font = "8px \"SF Mono\", ui-monospace, Menlo, monospace";
+    ctx2.fillStyle = "rgba(190,220,232,0.64)";
+    ctx2.textAlign = "right";
+    ctx2.fillText(`${formatPwmVoltage(high)} V`, W - 7, 10);
+    ctx2.fillStyle = "rgba(160,185,198,0.60)";
+    ctx2.fillText(`${formatPwmVoltage(low)} V`, W - 7, H - 5);
+  }
+
+  function renderPwmEditor(source) {
+    const editor = $("#pwmEditor");
+    if (!editor) return;
+    const draft = ensurePwmDraft(source);
+    editor.hidden = false;
+    $("#probeRef").textContent = source.label || "PWM";
+    $("#probeMeta").textContent = [source.ref, source.net ? `net ${source.net}` : "", "PULSE"].filter(Boolean).join(" · ");
+    $("#pwmDuty").value = String(Math.round(draft.duty));
+    $("#pwmDutyValue").textContent = `${Math.round(draft.duty)}%`;
+    $("#pwmHigh").value = formatPwmVoltage(draft.high);
+    $("#pwmLow").value = formatPwmVoltage(draft.low);
+    $("#pwmPeriod").textContent = fmtTime(draft.period);
+    $("#pwmEdge").textContent = fmtTime(Math.max(draft.rise, draft.fall));
+    $("#pwmApply").disabled = state.pwmBusy;
+    $("#pwmReset").disabled = state.pwmBusy;
+    renderPwmMeasures();
+    setPwmStatus(state.pwmStatus.kind, state.pwmStatus.text);
+    requestAnimationFrame(drawPwmPreview);
+  }
+
+  function invalidatePwmResult(message = "参数已修改 · 尚未重跑") {
+    state.pwmRun = null;
+    renderPwmMeasures();
+    setPwmStatus("idle", message);
+  }
+
+  function renderPwmMeasures() {
+    const el = $("#pwmMeasures");
+    if (!el) return;
+    const measures = state.pwmRun?.measures;
+    if (!measures || typeof measures !== "object") {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    const preferred = Object.entries(measures)
+      .filter(([key]) => /_avg$/i.test(key))
+      .slice(0, 4);
+    if (!preferred.length) {
+      el.hidden = true;
+      el.textContent = "";
+      return;
+    }
+    el.hidden = false;
+    el.textContent = "MEAS · " + preferred.map(([key, value]) => {
+      const label = key.replace(/_avg$/i, "").toUpperCase();
+      const number = Number(value);
+      return `${label} ${Number.isFinite(number) ? Number(number.toPrecision(4)).toString() : value}`;
+    }).join(" · ");
+  }
+
+  function selectPwmSource(ref) {
+    const source = pwmSourceByRef(ref);
+    if (!source) return;
+    state.selectedPwm = source.ref;
+    state.selectedDevice = null;
+    state.selectedNet = null;
+    ensurePwmDraft(source);
+    renderSvg();
+    renderDeviceSelection();
+    renderProbe();
+    const sig = pwmNetSignal(source);
+    if (sig && !state.selected.includes(sig.name)) {
+      addSignal(sig.name);
+    } else {
+      renderSignalSelection();
+      renderLegend();
+      drawWave();
+    }
+    if (window.innerWidth <= 900 && state.activePane !== "schematic") setPane("schematic");
+    requestAnimationFrame(() => focusSelection("pwm", source.ref));
+  }
+
+  function applyPwmResult(source, data, draft) {
+    const t = data?.waves?.t || [];
+    if (!t.length || !data?.waves?.signals) throw new Error("LTspice 没有返回完整波形");
+    const entry = sheetData.length ? sheetData[state.sheet] : null;
+    const viewer = entry?.viewer || state.viewer;
+    if (!viewer) throw new Error("页面数据尚未载入");
+    const signals = Array.isArray(data.signals) ? data.signals : (viewer.signals || []);
+    const previousView = state.waveView ? { ...state.waveView } : null;
+    const newWave = { ...(entry?.waves || state.waves || {}), ...data.waves };
+    const waveMeta = { ...(viewer.waveform || {}), ...(data.waveform || {}) };
+    waveMeta.file = viewer.waveform?.file || waveMeta.file || "waveforms.json";
+    const oldPwmList = Array.isArray(viewer.pwm) ? viewer.pwm : [];
+    const pwmList = Array.isArray(data.pwm)
+      ? data.pwm.map((item) => {
+        const previous = oldPwmList.find((old) => old.ref === item.ref);
+        return previous?.bridge ? { ...item, bridge: previous.bridge } : item;
+      })
+      : oldPwmList;
+    if (entry) {
+      entry.waves = newWave;
+      entry.viewer.signals = signals;
+      entry.viewer.waveform = waveMeta;
+      if (data.pwm) entry.viewer.pwm = pwmList;
+    }
+    if (state.viewer === viewer) {
+      state.viewer.signals = signals;
+      state.viewer.waveform = waveMeta;
+      if (data.pwm) state.viewer.pwm = pwmList;
+      state.waves = newWave;
+      state.signals = new Map(signals.map((s) => [s.name, s]));
+      state.selected = state.selected.filter((name) =>
+        state.signals.has(name) && newWave.signals?.[name]?.length);
+      state.traceOwners = new Map([...state.traceOwners].filter(([name]) => state.signals.has(name)));
+      const d = state.devices.get(source.ref);
+      if (d && data.source_value) d.value = data.source_value;
+      const updated = pwmList.find((p) => p.ref === source.ref);
+      if (updated) {
+        state.pwmDraft = {
+          ...draft, ref: source.ref, dirty: false,
+          high: Number(updated.pulse?.high ?? draft.high),
+          low: Number(updated.pulse?.low ?? draft.low),
+          duty: updated.pulse ? clamp(Number(updated.pulse.width) / Number(updated.pulse.period) * 100, 0, 100) : draft.duty,
+          period: Number(updated.pulse?.period ?? draft.period),
+          rise: Number(updated.pulse?.rise ?? draft.rise),
+          fall: Number(updated.pulse?.fall ?? draft.fall),
+        };
+      }
+      const b = waveBounds();
+      if (previousView) setWaveView(previousView.t0, previousView.t1);
+      else setWaveView(b.t0, b.t1);
+      state.cursor = null;
+      $("#cursorTip").hidden = true;
+      $("#wavePoints").textContent = `${newWave.points || t.length} pts`;
+      $("#statusCounts").textContent = `${viewer.devices?.length || 0} devices · ${viewer.nets?.length || 0} nets · ${signals.length} signals`;
+      renderAll();
+    }
+    state.pwmRun = {
+      at: Date.now(), elapsed_s: data.elapsed_s, points: newWave.points || t.length,
+      signals: signals.length, measures: data.measures || null,
+    };
+    const elapsed = Number.isFinite(+data.elapsed_s) ? `${(+data.elapsed_s).toFixed(1)} s` : "完成";
+    setPwmStatus("ok", `已重跑 · ${elapsed} · ${signals.length} signals · 结果已驻留本页`);
+    toast(`PWM 已应用：${Math.round(draft.duty)}% · ${formatPwmVoltage(draft.high)}/${formatPwmVoltage(draft.low)} V`);
+    renderProbe();
+  }
+
+  async function runPwmSource() {
+    const source = state.selectedPwm ? pwmSourceByRef(state.selectedPwm) : null;
+    const draft = source ? ensurePwmDraft(source) : null;
+    if (!source || !draft || state.pwmBusy) return;
+    const bridge = pwmBridgeFor(source);
+    if (!bridge.token) {
+      setPwmStatus("error", "这个页面没有配置本地仿真服务");
+      return;
+    }
+    state.pwmBusy = true;
+    renderPwmEditor(source);
+    setPwmStatus("run", "正在请求本地 LTspice…");
+    const started = performance.now();
+    const tick = setInterval(() => {
+      if (state.pwmBusy) setPwmStatus("run", `LTspice 正在重跑整张 sheet · ${Math.round((performance.now() - started) / 1000)} s`);
+    }, 1000);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 240000);
+    let ok = false;
+    try {
+      const resp = await fetch(bridge.url, {
+        method: "POST",
+        mode: "cors",
+        cache: "no-store",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: JSON.stringify({
+          token: bridge.token,
+          source: source.ref,
+          duty: Number(draft.duty),
+        }),
+        signal: controller.signal,
+      });
+      let json = null;
+      try { json = await resp.json(); } catch (_) {}
+      if (!resp.ok || !json || json.ok === false) {
+        throw new Error(json?.error || `本地服务 HTTP ${resp.status}`);
+      }
+      const count = Array.isArray(json.signals) ? json.signals.length : 0;
+      setPwmStatus("run", "仿真完成，正在载入全部 " + (count ? count + " 条" : "") + "信号…");
+      applyPwmResult(source, json, draft);
+      ok = true;
+    } catch (err) {
+      const message = err?.name === "AbortError"
+        ? "本地仿真超时（240 s）"
+        : String(err?.message || err || "本地服务未响应");
+      setPwmStatus("error", `未完成：${message}`);
+      toast(`PWM 重跑失败：${message}`, 4200);
+    } finally {
+      clearInterval(tick);
+      clearTimeout(timer);
+      state.pwmBusy = false;
+      const current = state.selectedPwm ? pwmSourceByRef(state.selectedPwm) : null;
+      if (current) {
+        $("#pwmApply").disabled = false;
+        $("#pwmReset").disabled = false;
+        if (!ok && state.pwmStatus.kind === "run") setPwmStatus("error", "本地仿真未完成");
+        drawPwmPreview();
+      }
+    }
   }
 
   function renderProbePager() {
@@ -889,11 +1307,24 @@
   function renderProbe() {
     const card = $("#probeCard");
     const pager = $("#probePager");
+    const editor = $("#pwmEditor");
+    const eyebrow = card?.querySelector(".probe-head .eyebrow");
     if (pager) {
       pager.hidden = true;
       pager.innerHTML = "";
     }
     card.classList.remove("is-paged");
+    const pwmSource = state.selectedPwm ? pwmSourceByRef(state.selectedPwm) : null;
+    card.classList.toggle("is-pwm", Boolean(pwmSource));
+    app.classList.toggle("has-pwm", Boolean(pwmSource));
+    if (eyebrow) eyebrow.textContent = pwmSource ? "PWM SOURCE" : "INSPECT";
+    if (pwmSource) {
+      card.hidden = false;
+      if (editor) editor.hidden = false;
+      renderPwmEditor(pwmSource);
+      return;
+    }
+    if (editor) editor.hidden = true;
     if (!state.selectedDevice && !state.selectedNet) {
       card.hidden = true;
       return;
@@ -1472,8 +1903,16 @@
     tip.style.top = `${top}px`;
   }
 
+  let waveWheelLock = 0;
   function waveWheel(e) {
     e.preventDefault();
+    e.stopPropagation();
+    // A trackpad flick emits dozens of wheel events; applying 0.84x to every
+    // one of them collapsed a 1 s view to a few milliseconds (and then only
+    // one sample was left, so the trace looked empty). One gesture = one step.
+    const now = performance.now();
+    if (now < waveWheelLock) return;
+    waveWheelLock = now + 360;
     if (!state.waveView || !state.waveGeom) return;
     const rect = canvas.getBoundingClientRect();
     const g = state.waveGeom;
@@ -1482,7 +1921,13 @@
     const b = waveBounds();
     const full = Math.max(1e-12, b.t1 - b.t0);
     const factor = e.deltaY > 0 ? 1.18 : 0.84;
-    const next = clamp(span * factor, full * 1e-9, full);
+    // Never zoom tighter than a handful of stored samples. Otherwise the
+    // window can contain a single point and canvas draws nothing at all.
+    const times = state.waves && state.waves.t;
+    const sampleDt = times && times.length > 1
+      ? (times[times.length - 1] - times[0]) / (times.length - 1) : 0;
+    const minSpan = Math.min(full, Math.max(sampleDt * 6, full * 1e-9));
+    const next = clamp(span * factor, minSpan, full);
     const tAt = state.waveView.t0 + px * span;
     setWaveView(tAt - px * next, tAt + (1 - px) * next);
     state.cursor = null;
@@ -1534,6 +1979,34 @@
       const dot = e.target.closest("[data-device]");
       if (dot) focusDeviceInspector(dot.dataset.device);
     });
+
+    const pwmDuty = $("#pwmDuty");
+    if (pwmDuty) {
+      pwmDuty.addEventListener("input", () => {
+        if (state.pwmBusy || !state.pwmDraft) return;
+        const v = clamp(Number(pwmDuty.value) || 0, 0, 100);
+        state.pwmDraft.duty = v;
+        state.pwmDraft.dirty = true;
+        $("#pwmDutyValue").textContent = `${Math.round(v)}%`;
+        invalidatePwmResult();
+        drawPwmPreview();
+      });
+    }
+    $("#pwmReset")?.addEventListener("click", () => {
+      if (state.pwmBusy || !state.pwmDraft?.baseline) return;
+      const b = state.pwmDraft.baseline;
+      state.pwmDraft.high = b.high;
+      state.pwmDraft.low = b.low;
+      state.pwmDraft.duty = b.duty;
+      state.pwmDraft.dirty = true;
+      $("#pwmHigh").value = formatPwmVoltage(b.high);
+      $("#pwmLow").value = formatPwmVoltage(b.low);
+      $("#pwmDuty").value = String(Math.round(b.duty));
+      $("#pwmDutyValue").textContent = `${Math.round(b.duty)}%`;
+      invalidatePwmResult("已恢复默认 · 尚未重跑");
+      drawPwmPreview();
+    });
+    $("#pwmApply")?.addEventListener("click", () => { runPwmSource(); });
 
     const probeCardEl = $("#probeCard");
     let probeDrag = null;
@@ -1712,6 +2185,8 @@
     svg.addEventListener("pointercancel", () => { drag = null; });
     svg.addEventListener("click", (e) => {
       if (state.suppressClick) return;
+      const pwm = e.target.closest("[data-pwm]");
+      if (pwm) { selectPwmSource(pwm.dataset.pwm); return; }
       const ref = e.target.closest("[data-ref]");
       if (ref) { selectDevice(ref.dataset.ref); return; }
       const net = e.target.closest("[data-net]");
