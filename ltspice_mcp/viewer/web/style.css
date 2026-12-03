@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0d1116;
   --bg-soft: #141a21;
   --ink: #eef3f7;
@@ -344,12 +345,17 @@ h2 {
   overflow: auto;
   padding: 0 9px 12px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.14) transparent;
+  scrollbar-color: #39434e transparent;
+  scrollbar-gutter: stable;
 }
 
-.side-body::-webkit-scrollbar { width: 5px; }
-.side-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 5px; }
+.side-body::-webkit-scrollbar { width: 6px; height: 6px; }
 .side-body::-webkit-scrollbar-track { background: transparent; }
+.side-body::-webkit-scrollbar-thumb {
+  background: #39434e;
+  border-radius: 999px;
+}
+.side-body::-webkit-scrollbar-thumb:hover { background: #4b5865; }
 
 .side-body[hidden] { display: none; }
 
